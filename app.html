@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Playfair+Display:wght@700&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --red: #E24B4A;
+    --red-light: #FCEBEB;
+    --red-dark: #A32D2D;
+    --red-deep: #501313;
+    --cream: #FAF8F5;
+    --surface: #FFFFFF;
+    --border: rgba(226,75,74,0.15);
+    --border-strong: rgba(226,75,74,0.3);
+    --text: #1a1a1a;
+    --muted: #6b6b6b;
+    --green: #639922;
+    --green-light: #EAF3DE;
+    --amber: #BA7517;
+    --amber-light: #FAEEDA;
+    --pulse: rgba(226,75,74,0.6);
+  }
+
+  body { font-family: 'DM Sans', sans-serif; background: var(--cream); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+
+  .header { background: var(--red); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; height: 60px; position: sticky; top: 0; z-index: 100; }
+  .logo { display: flex; align-items: center; gap: 10px; color: white; }
+  .logo-drop { width: 28px; height: 28px; background: white; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .logo-drop::after { content: ''; width: 10px; height: 10px; background: var(--red); border-radius: 50%; }
+  .logo-text { font-family: 'Playfair Display', serif; font-size: 17px; color: white; }
+  .header-city { display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.2); border-radius: 20px; padding: 4px 12px; font-size: 13px; color: white; cursor: pointer; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; display: inline-block; margin-right: 4px; }
+  .status-dot.offline { background: #f87171; }
+
+  .tabs { display: flex; background: var(--surface); border-bottom: 0.5px solid var(--border-strong); padding: 0 24px; }
+  .tab { padding: 12px 18px; font-size: 13px; font-weight: 500; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.2s; white-space: nowrap; }
+  .tab.active { color: var(--red); border-bottom-color: var(--red); }
+
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .search-bar { background: var(--surface); padding: 16px 24px; border-bottom: 0.5px solid var(--border); display: flex; gap: 10px; align-items: center; }
+  .search-input { flex: 1; border: 0.5px solid var(--border-strong); border-radius: 8px; padding: 9px 14px; font-size: 14px; font-family: inherit; background: var(--cream); color: var(--text); outline: none; }
+  .search-input:focus { border-color: var(--red); }
+  .blood-select { border: 0.5px solid var(--border-strong); border-radius: 8px; padding: 9px 12px; font-size: 14px; font-family: inherit; background: var(--cream); color: var(--text); cursor: pointer; outline: none; min-width: 80px; }
+  .btn-search { background: var(--red); color: white; border: none; border-radius: 8px; padding: 9px 18px; font-size: 13px; font-weight: 500; cursor: pointer; font-family: inherit; }
+  .btn-search:hover { background: var(--red-dark); }
+
+  .map-container { position: relative; height: 240px; background: #e8f0e8; overflow: hidden; }
+  .map-bg { width: 100%; height: 100%; background: linear-gradient(135deg, #dce8dc 0%, #c8dac8 50%, #d4e4d4 100%); position: relative; }
+  .map-bg::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(255,255,255,0.5) 40px), repeating-linear-gradient(90deg, transparent, transparent 59px, rgba(255,255,255,0.5) 60px); }
+  .map-label { position: absolute; font-size: 10px; color: rgba(0,0,0,0.3); font-weight: 500; letter-spacing: 0.5px; }
+  .map-you { position: absolute; width: 16px; height: 16px; background: #185FA5; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 0 6px rgba(24,95,165,0.2); top: 50%; left: 50%; transform: translate(-50%,-50%); }
+  .map-pin { position: absolute; transform: translate(-50%,-100%); cursor: pointer; transition: transform 0.2s; }
+  .map-pin:hover { transform: translate(-50%,-110%) scale(1.1); }
+  .pin-body { width: 32px; height: 32px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); display: flex; align-items: center; justify-content: center; border: 2px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.25); }
+  .pin-body span { transform: rotate(45deg); font-size: 9px; font-weight: 700; color: white; line-height: 1; }
+  .pin-available .pin-body { background: var(--red); }
+  .pin-busy .pin-body { background: var(--amber); }
+  .pulse-ring { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%) rotate(45deg); width: 32px; height: 32px; border-radius: 50% 50% 50% 0; border: 2px solid var(--pulse); animation: pulse 2s ease-out infinite; }
+  @keyframes pulse { 0% { transform: translate(-50%,-50%) rotate(45deg) scale(1); opacity: 0.8; } 100% { transform: translate(-50%,-50%) rotate(45deg) scale(2.2); opacity: 0; } }
+  .map-overlay-btn { position: absolute; bottom: 12px; right: 12px; background: white; border: 0.5px solid var(--border-strong); border-radius: 8px; padding: 7px 14px; font-size: 12px; font-weight: 500; cursor: pointer; color: var(--red); font-family: inherit; }
+  .map-city-label { position: absolute; top: 12px; left: 12px; background: white; border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 500; color: var(--text); border: 0.5px solid var(--border); }
+
+  .donors-list { padding: 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+  .donor-card { background: var(--surface); border-radius: 14px; border: 0.5px solid var(--border); padding: 14px 16px; display: flex; gap: 14px; align-items: flex-start; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; }
+  .donor-card:hover { border-color: var(--red); box-shadow: 0 2px 12px rgba(226,75,74,0.1); }
+  .blood-badge { width: 48px; height: 48px; border-radius: 12px; background: var(--red-light); display: flex; align-items: center; justify-content: center; font-family: 'Playfair Display', serif; font-size: 15px; color: var(--red-dark); font-weight: 700; flex-shrink: 0; }
+  .donor-info { flex: 1; min-width: 0; }
+  .donor-name { font-size: 15px; font-weight: 500; margin-bottom: 3px; }
+  .donor-meta { font-size: 12px; color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .donor-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tag { font-size: 11px; padding: 2px 8px; border-radius: 20px; font-weight: 500; }
+  .tag-avail { background: var(--green-light); color: var(--green); }
+  .tag-busy { background: var(--amber-light); color: var(--amber); }
+  .tag-dist { background: #E6F1FB; color: #185FA5; }
+  .tag-donate { background: var(--red-light); color: var(--red-dark); }
+  .donor-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+  .contact-btn { background: var(--red); color: white; border: none; border-radius: 8px; padding: 7px 14px; font-size: 12px; font-weight: 500; cursor: pointer; font-family: inherit; }
+  .contact-btn:hover { background: var(--red-dark); }
+  .urgency-badge { font-size: 11px; padding: 2px 8px; border-radius: 20px; background: #FCEBEB; color: var(--red-dark); font-weight: 500; }
+
+  .stats-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--border); border-top: 0.5px solid var(--border); border-bottom: 0.5px solid var(--border); }
+  .stat-item { background: var(--surface); padding: 12px; text-align: center; }
+  .stat-val { font-size: 20px; font-weight: 600; color: var(--red); }
+  .stat-lbl { font-size: 11px; color: var(--muted); margin-top: 1px; }
+
+  .request-form { padding: 20px 24px; }
+  .form-title { font-family: 'Playfair Display', serif; font-size: 20px; margin-bottom: 4px; }
+  .form-sub { font-size: 13px; color: var(--muted); margin-bottom: 20px; }
+  .form-group { margin-bottom: 14px; }
+  .form-label { font-size: 12px; font-weight: 500; color: var(--muted); margin-bottom: 5px; display: block; text-transform: uppercase; letter-spacing: 0.5px; }
+  .form-input, .form-select, .form-textarea { width: 100%; border: 0.5px solid var(--border-strong); border-radius: 8px; padding: 10px 14px; font-size: 14px; font-family: inherit; background: var(--cream); color: var(--text); outline: none; }
+  .form-input:focus, .form-select:focus, .form-textarea:focus { border-color: var(--red); }
+  .form-textarea { min-height: 80px; resize: vertical; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .urgency-opts { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+  .urgency-opt { border: 0.5px solid var(--border-strong); border-radius: 8px; padding: 10px 8px; text-align: center; cursor: pointer; font-size: 12px; font-weight: 500; transition: all 0.15s; background: var(--cream); }
+  .urgency-opt.sel-critical { background: #FCEBEB; border-color: var(--red); color: var(--red-dark); }
+  .urgency-opt.sel-urgent { background: var(--amber-light); border-color: var(--amber); color: var(--amber); }
+  .urgency-opt.sel-routine { background: var(--green-light); border-color: var(--green); color: var(--green); }
+  .btn-submit { width: 100%; background: var(--red); color: white; border: none; border-radius: 10px; padding: 13px; font-size: 15px; font-weight: 500; cursor: pointer; font-family: inherit; margin-top: 8px; }
+  .btn-submit:hover { background: var(--red-dark); }
+  .btn-submit:disabled { background: #ccc; cursor: not-allowed; }
+
+  .profile-view { padding: 20px 24px; }
+  .profile-header { background: var(--surface); border-radius: 14px; border: 0.5px solid var(--border); padding: 20px; text-align: center; margin-bottom: 16px; }
+  .profile-avatar { width: 64px; height: 64px; background: var(--red-light); border-radius: 50%; margin: 0 auto 12px; display: flex; align-items: center; justify-content: center; font-family: 'Playfair Display', serif; font-size: 24px; color: var(--red-dark); }
+  .profile-name { font-size: 18px; font-weight: 500; margin-bottom: 2px; }
+  .profile-blood { font-family: 'Playfair Display', serif; font-size: 28px; color: var(--red); margin: 4px 0; }
+  .profile-since { font-size: 12px; color: var(--muted); }
+  .profile-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 16px; }
+  .pstat { background: var(--surface); border-radius: 10px; border: 0.5px solid var(--border); padding: 12px; text-align: center; }
+  .pstat-val { font-size: 22px; font-weight: 600; color: var(--red); }
+  .pstat-lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .section-title { font-size: 13px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+  .history-item { background: var(--surface); border-radius: 10px; border: 0.5px solid var(--border); padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .hist-left { font-size: 13px; }
+  .hist-date { font-weight: 500; margin-bottom: 2px; }
+  .hist-hospital { font-size: 12px; color: var(--muted); }
+  .hist-badge { font-size: 11px; background: var(--green-light); color: var(--green); padding: 3px 10px; border-radius: 20px; font-weight: 500; }
+
+  .requests-list { padding: 16px 24px; display: flex; flex-direction: column; gap: 10px; }
+  .req-card { background: var(--surface); border-radius: 12px; border-left: 3px solid var(--red); border-top: 0.5px solid var(--border); border-right: 0.5px solid var(--border); border-bottom: 0.5px solid var(--border); padding: 14px 16px; }
+  .req-card.urgent { border-left-color: var(--amber); }
+  .req-card.routine { border-left-color: var(--green); }
+  .req-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; }
+  .req-patient { font-size: 14px; font-weight: 500; }
+  .req-blood-big { font-family: 'Playfair Display', serif; font-size: 18px; color: var(--red); }
+  .req-meta { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .req-actions { display: flex; gap: 8px; }
+  .btn-respond { background: var(--red); color: white; border: none; border-radius: 7px; padding: 6px 14px; font-size: 12px; font-weight: 500; cursor: pointer; font-family: inherit; }
+  .btn-details { background: transparent; color: var(--muted); border: 0.5px solid var(--border-strong); border-radius: 7px; padding: 6px 14px; font-size: 12px; cursor: pointer; font-family: inherit; }
+  .notification-dot { width: 7px; height: 7px; background: var(--red); border-radius: 50%; position: absolute; top: -2px; right: -2px; }
+  .tab-wrap { position: relative; display: inline-block; }
+
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: #1a1a1a; color: white; padding: 10px 20px; border-radius: 30px; font-size: 13px; font-weight: 500; z-index: 999; transition: transform 0.3s ease; white-space: nowrap; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  .section-heading { padding: 12px 24px 4px; display: flex; justify-content: space-between; align-items: center; }
+  .sh-title { font-size: 13px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .sh-count { font-size: 12px; color: var(--red); font-weight: 500; }
+  .empty-state { text-align: center; padding: 40px 24px; color: var(--muted); font-size: 14px; }
+  .loading { text-align: center; padding: 30px; color: var(--muted); font-size: 14px; }
+  .spinner { display: inline-block; width: 20px; height: 20px; border: 2px solid var(--border-strong); border-top-color: var(--red); border-radius: 50%; animation: spin 0.7s linear infinite; margin-right: 8px; vertical-align: middle; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">
+    <div class="logo-drop"></div>
+    <span class="logo-text">Blood Donar</span>
+  </div>
+  <div class="header-city">
+    <span class="status-dot" id="serverDot"></span>
+    <span id="serverStatus">Connecting...</span>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('find')">Find Donors</div>
+  <div class="tab" onclick="switchTab('requests')">
+    <span class="tab-wrap">Requests <span class="notification-dot"></span></span>
+  </div>
+  <div class="tab" onclick="switchTab('donate')">Donate</div>
+  <div class="tab" onclick="switchTab('profile')">My Profile</div>
+</div>
+
+<!-- FIND DONORS VIEW -->
+<div class="view active" id="view-find">
+  <div class="search-bar">
+    <select class="blood-select" id="bloodFilter" onchange="filterDonors()">
+      <option value="">All</option>
+      <option value="A+">A+</option>
+      <option value="A-">A-</option>
+      <option value="B+">B+</option>
+      <option value="B-">B-</option>
+      <option value="AB+">AB+</option>
+      <option value="AB-">AB-</option>
+      <option value="O+">O+</option>
+      <option value="O-">O-</option>
+    </select>
+    <input class="search-input" placeholder="Search by name or area..." id="searchInput" oninput="filterDonors()" />
+    <button class="btn-search" onclick="filterDonors()">Search</button>
+  </div>
+
+  <div class="stats-bar">
+    <div class="stat-item"><div class="stat-val" id="stat-total">—</div><div class="stat-lbl">Total donors</div></div>
+    <div class="stat-item"><div class="stat-val" id="stat-avail">—</div><div class="stat-lbl">Available now</div></div>
+    <div class="stat-item"><div class="stat-val" id="stat-req">—</div><div class="stat-lbl">Active requests</div></div>
+  </div>
+
+  <div class="map-container">
+    <div class="map-bg">
+      <span class="map-label" style="top:15px;left:80px;">Shanti Nagar</span>
+      <span class="map-label" style="top:60px;left:160px;">Saket Nagar</span>
+      <span class="map-label" style="top:120px;left:40px;">Risali Nagar</span>
+      <span class="map-label" style="top:160px;right:60px;">Vaisali Nagar</span>
+      <span class="map-label" style="top:30px;right:40px;">Kohka</span>
+      <div class="map-you" title="You are here"></div>
+      <div class="map-pin pin-available" style="left:20%;top:45%;">
+        <div class="pulse-ring"></div>
+        <div class="pin-body"><span>O+</span></div>
+      </div>
+      <div class="map-pin pin-available" style="left:65%;top:25%;"><div class="pin-body"><span>B+</span></div></div>
+      <div class="map-pin pin-busy" style="left:55%;top:62%;"><div class="pin-body"><span>A+</span></div></div>
+      <div class="map-pin pin-available" style="left:78%;top:50%;"><div class="pin-body"><span>AB-</span></div></div>
+      <div class="map-pin pin-available" style="left:22%;top:70%;"><div class="pin-body"><span>O-</span></div></div>
+      <div class="map-city-label">&#9679; Bhilai</div>
+      <button class="map-overlay-btn" onclick="showToast('Search radius badhaya ja raha hai...')">Expand area</button>
+    </div>
+  </div>
+
+  <div class="section-heading">
+    <span class="sh-title">Donors near you</span>
+    <span class="sh-count" id="donorCount">Loading...</span>
+  </div>
+  <div class="donors-list" id="donorList">
+    <div class="loading"><span class="spinner"></span>Donors load ho rahe hain...</div>
+  </div>
+</div>
+
+<!-- REQUESTS VIEW -->
+<div class="view" id="view-requests">
+  <div class="section-heading" style="padding-top:16px;">
+    <span class="sh-title">Active blood requests</span>
+    <span class="sh-count" id="reqCount">Loading...</span>
+  </div>
+  <div class="requests-list" id="requestsList">
+    <div class="loading"><span class="spinner"></span>Requests load ho rahe hain...</div>
+  </div>
+</div>
+
+<!-- DONATE VIEW -->
+<div class="view" id="view-donate">
+  <div class="request-form">
+    <div class="form-title">Request blood</div>
+    <div class="form-sub">Details bharein — nearby donors ko turant alert milega.</div>
+    <div class="form-group">
+      <label class="form-label">Patient name</label>
+      <input class="form-input" placeholder="Full name" id="patientName" />
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Blood group needed</label>
+        <select class="form-select" id="reqBlood">
+          <option>A+</option><option>A-</option><option>B+</option>
+          <option>B-</option><option>AB+</option><option>AB-</option>
+          <option>O+</option><option>O-</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Units required</label>
+        <input class="form-input" type="number" placeholder="e.g. 2" min="1" max="10" id="units" />
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Hospital / Location</label>
+      <input class="form-input" placeholder="Hospital name, Raipur" id="hospital" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">Urgency level</label>
+      <div class="urgency-opts">
+        <div class="urgency-opt sel-critical" onclick="selectUrgency(this,'critical')">&#128308; Critical</div>
+        <div class="urgency-opt" onclick="selectUrgency(this,'urgent')">&#128993; Urgent</div>
+        <div class="urgency-opt" onclick="selectUrgency(this,'routine')">&#128994; Routine</div>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Contact number</label>
+      <input class="form-input" placeholder="+91 98765 43210" type="tel" id="contact" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">Additional notes</label>
+      <textarea class="form-textarea" placeholder="Koi special requirement ho toh likho..."></textarea>
+    </div>
+    <button class="btn-submit" id="submitBtn" onclick="submitRequest()">&#9679; Alert nearby donors</button>
+  </div>
+</div>
+
+<!-- PROFILE VIEW -->
+<div class="view" id="view-profile">
+  <div class="profile-view">
+    <div class="profile-header">
+      <div class="profile-avatar">PS</div>
+      <div class="profile-name">PRINCEE SINHA</div>
+      <div class="profile-blood">B-</div>
+      <div style="display:flex;gap:8px;justify-content:center;margin-bottom:6px;">
+        <span class="tag tag-avail">Available</span>
+        <span class="tag tag-dist">Bhilai</span>
+      </div>
+      <div class="profile-since">Donor since Jan 2022 · Last donated 3 months ago</div>
+    </div>
+    <div class="profile-stats">
+      <div class="pstat"><div class="pstat-val">3</div><div class="pstat-lbl">Donations</div></div>
+      <div class="pstat"><div class="pstat-val">1</div><div class="pstat-lbl">Lives helped</div></div>
+      <div class="pstat"><div class="pstat-val">1km</div><div class="pstat-lbl">Avg. distance</div></div>
+    </div>
+    <div class="section-title">Donation history</div>
+    <div class="history-item">
+      <div class="hist-left"><div class="hist-date">Feb 2025</div><div class="hist-hospital">Rungta R1 Campus</div></div>
+      <span class="hist-badge">Completed</span>
+    </div>
+    <div class="history-item">
+      <div class="hist-left"><div class="hist-date">Nov 2024</div><div class="hist-hospital">Care Hospital</div></div>
+      <span class="hist-badge">Completed</span>
+    </div>
+    <div class="history-item">
+      <div class="hist-left"><div class="hist-date">Aug 2024</div><div class="hist-hospital">Rungta R1 Campus</div></div>
+      <span class="hist-badge">Completed</span>
+    </div>
+    <div style="height:14px;"></div>
+    <div class="section-title">Availability toggle</div>
+    <div style="background:var(--surface);border-radius:12px;border:0.5px solid var(--border);padding:14px 16px;display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <div style="font-size:14px;font-weight:500;">Available to donate</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px;">Donors nearby can see and contact you</div>
+      </div>
+      <div onclick="toggleAvail(this)" style="width:44px;height:24px;background:var(--red);border-radius:12px;cursor:pointer;position:relative;transition:background 0.2s;" id="availToggle">
+        <div style="width:18px;height:18px;background:white;border-radius:50%;position:absolute;top:3px;right:3px;transition:right 0.2s;" id="toggleKnob"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // ============================================
+  // BACKEND API URL — yahan change karo
+  // ============================================
+  const API = 'http://localhost:5000/api';
+
+  // Server status check
+  async function checkServer() {
+    try {
+      await fetch(`${API}/donors?limit=1`);
+      document.getElementById('serverDot').className = 'status-dot';
+      document.getElementById('serverStatus').textContent = 'Raipur, CG';
+    } catch {
+      document.getElementById('serverDot').className = 'status-dot offline';
+      document.getElementById('serverStatus').textContent = 'Server offline';
+    }
+  }
+
+  // ============================================
+  // DONORS
+  // ============================================
+  async function filterDonors() {
+    const blood = document.getElementById('bloodFilter').value;
+    const search = document.getElementById('searchInput').value.toLowerCase();
+    document.getElementById('donorList').innerHTML = '<div class="loading"><span class="spinner"></span>Search ho raha hai...</div>';
+
+    let url = `${API}/donors`;
+    if (blood) url += `?bloodGroup=${encodeURIComponent(blood)}`;
+
+    try {
+      const res = await fetch(url);
+      let data = await res.json();
+      if (search) {
+        data = data.filter(d =>
+          d.name.toLowerCase().includes(search) ||
+          (d.area && d.area.toLowerCase().includes(search)) ||
+          (d.city && d.city.toLowerCase().includes(search))
+        );
+      }
+      renderDonors(data);
+      updateStats(data);
+    } catch (err) {
+      document.getElementById('donorList').innerHTML = '<div class="empty-state">Server se connect nahi ho pa raha.<br>Backend chal raha hai?</div>';
+      document.getElementById('donorCount').textContent = 'Error';
+    }
+  }
+
+  function renderDonors(list) {
+    const el = document.getElementById('donorList');
+    const count = document.getElementById('donorCount');
+    count.textContent = list.length + ' found';
+    if (!list.length) {
+      el.innerHTML = '<div class="empty-state">Is blood group ka koi donor nahi mila.</div>';
+      return;
+    }
+    el.innerHTML = list.map(d => `
+      <div class="donor-card">
+        <div class="blood-badge">${d.bloodGroup}</div>
+        <div class="donor-info">
+          <div class="donor-name">${d.name}</div>
+          <div class="donor-meta">
+            <span>&#9679; ${d.area || d.city || 'Raipur'}</span>
+            <span>&#128222; ${d.phone}</span>
+          </div>
+          <div class="donor-tags">
+            <span class="tag ${d.isAvailable ? 'tag-avail' : 'tag-busy'}">${d.isAvailable ? 'Available' : 'Busy'}</span>
+            <span class="tag tag-donate">${d.donationsCount || 0} donations</span>
+          </div>
+        </div>
+        <div class="donor-right">
+          <button class="contact-btn" onclick="contactDonor('${d.name}', '${d.phone}')">Contact</button>
+          ${d.isAvailable ? '<span class="urgency-badge">Ready</span>' : ''}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function updateStats(donors) {
+    document.getElementById('stat-total').textContent = donors.length;
+    document.getElementById('stat-avail').textContent = donors.filter(d => d.isAvailable).length;
+  }
+
+  // ============================================
+  // REQUESTS
+  // ============================================
+  async function loadRequests() {
+    try {
+      const res = await fetch(`${API}/requests`);
+      const data = await res.json();
+      document.getElementById('reqCount').textContent = data.length + ' active';
+      document.getElementById('stat-req').textContent = data.length;
+      renderRequests(data);
+    } catch {
+      document.getElementById('requestsList').innerHTML = '<div class="empty-state">Requests load nahi ho paaye.</div>';
+    }
+  }
+
+  function renderRequests(list) {
+    const el = document.getElementById('requestsList');
+    if (!list.length) {
+      el.innerHTML = '<div class="empty-state">Abhi koi active request nahi hai.</div>';
+      return;
+    }
+    el.innerHTML = list.map(r => `
+      <div class="req-card ${r.urgency}">
+        <div class="req-top">
+          <div>
+            <div class="req-patient">${r.patientName}</div>
+            <div class="req-meta">${r.hospital} &middot; ${r.units} unit${r.units > 1 ? 's' : ''}</div>
+          </div>
+          <div style="text-align:right;">
+            <div class="req-blood-big">${r.bloodGroup}</div>
+            <span class="tag ${r.urgency === 'critical' ? 'tag-donate' : r.urgency === 'urgent' ? 'tag-busy' : 'tag-avail'}">${r.urgency}</span>
+          </div>
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">
+          ${new Date(r.createdAt).toLocaleString('hi-IN', {dateStyle:'short', timeStyle:'short'})}
+          ${r.contact ? ' · ' + r.contact : ''}
+        </div>
+        <div class="req-actions">
+          <button class="btn-respond" onclick="respondToRequest('${r.patientName}')">I can donate</button>
+          <button class="btn-details" onclick="showToast('${r.hospital} · ${r.bloodGroup} · ${r.units} units')">Details</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // ============================================
+  // SUBMIT BLOOD REQUEST
+  // ============================================
+  let urgencySelected = 'critical';
+
+  async function submitRequest() {
+    const patientName = document.getElementById('patientName').value.trim();
+    const bloodGroup  = document.getElementById('reqBlood').value;
+    const hospital    = document.getElementById('hospital').value.trim();
+    const units       = document.getElementById('units').value;
+    const contact     = document.getElementById('contact').value.trim();
+
+    if (!patientName || !hospital) {
+      showToast('Patient name aur hospital zaroor bharein!');
+      return;
+    }
+
+    const btn = document.getElementById('submitBtn');
+    btn.disabled = true;
+    btn.textContent = 'Bhej raha hoon...';
+
+    try {
+      const res = await fetch(`${API}/requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ patientName, bloodGroup, hospital, units: parseInt(units) || 1, urgency: urgencySelected, contact })
+      });
+
+      if (res.ok) {
+        showToast('Request submit ho gayi! Donors ko alert mil gaya!');
+        document.getElementById('patientName').value = '';
+        document.getElementById('hospital').value = '';
+        document.getElementById('contact').value = '';
+        document.getElementById('units').value = '';
+        loadRequests();
+        switchTab('requests');
+      } else {
+        showToast('Error! Dobara try karo.');
+      }
+    } catch {
+      showToast('Server se connect nahi ho pa raha!');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '&#9679; Alert nearby donors';
+    }
+  }
+
+  // ============================================
+  // UTILITY FUNCTIONS
+  // ============================================
+  function switchTab(tab) {
+    document.querySelectorAll('.tab').forEach((t, i) => {
+      t.classList.toggle('active', ['find', 'requests', 'donate', 'profile'][i] === tab);
+    });
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById('view-' + tab).classList.add('active');
+    if (tab === 'requests') loadRequests();
+    if (tab === 'find') filterDonors();
+  }
+
+  function selectUrgency(el, val) {
+    document.querySelectorAll('.urgency-opt').forEach(o => o.className = 'urgency-opt');
+    el.classList.add('sel-' + val);
+    urgencySelected = val;
+  }
+
+  function contactDonor(name, phone) {
+    showToast(name + ' ko call karo: ' + phone);
+  }
+
+  function respondToRequest(name) {
+    showToast(name + ' ke liye donate karne ka notification bheja!');
+  }
+
+  let availOn = true;
+  function toggleAvail(el) {
+    availOn = !availOn;
+    el.style.background = availOn ? 'var(--red)' : '#ccc';
+    document.getElementById('toggleKnob').style.right = availOn ? '3px' : '23px';
+    showToast(availOn ? 'Ab aap available hain' : 'Ab aap hidden hain');
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2800);
+  }
+
+  // ============================================
+  // APP INIT
+  // ============================================
+  checkServer();
+  filterDonors();
+  loadRequests();
+</script>
+</body>
+</html>
